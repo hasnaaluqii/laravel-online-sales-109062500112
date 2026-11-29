@@ -15,6 +15,37 @@ use Illuminate\Validation\Rule;
  
 class OrderController extends Controller 
 { 
+    public function statistics(): JsonResponse
+{
+    $statusCounts = Order::query()
+        ->selectRaw('status, COUNT(*) as total')
+        ->groupBy('status')
+        ->pluck('total', 'status');
+
+    $statuses = [
+        'pending',
+        'confirmed',
+        'processed',
+        'shipped',
+        'completed',
+        'cancelled',
+    ];
+
+    $ordersByStatus = [];
+
+    foreach ($statuses as $status) {
+        $ordersByStatus[$status] = (int) ($statusCounts[$status] ?? 0);
+    }
+
+    return response()->json([
+        'data' => [
+            'total_orders' => Order::count(),
+            'orders_by_status' => $ordersByStatus,
+            'completed_revenue' => (float) Order::where('status', 'completed')
+                ->sum('grand_total'),
+        ],
+    ]);
+}
     public function index(Request $request): AnonymousResourceCollection 
     { 
         $orders = Order::query() 
